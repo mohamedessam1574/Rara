@@ -158,13 +158,15 @@ window.onYouTubeIframeAPIReady=()=>{yp=new YT.Player('ytp',{width:200,height:120
 function playSong(){if(!YT_ID)return;$('player').classList.add('on');if(ready){yp.seekTo(START,true);yp.playVideo()}else{const w=setInterval(()=>{if(ready){clearInterval(w);yp.seekTo(START,true);yp.playVideo()}},300)}}
 $('pp').addEventListener('click',()=>{if(!yp||!ready)return;playing?yp.pauseVideo():yp.playVideo()});
 
+/* load the Arabic font early (Google splits fonts by script, so ask for the Arabic letters) */
+const fontP=document.fonts?Promise.all([document.fonts.load('700 80px "Reem Kufi"','بحبك'),document.fonts.load('700 40px "Aref Ruqaa"','يا أحلى إسراء')]).catch(()=>{}):Promise.resolve();
 /* show */
 let started=false;
 async function go(){
   if(started)return;started=true;
   playSong();
   $('start').classList.add('out');
-  await document.fonts.load('700 80px "Reem Kufi"').catch(()=>{});
+  await Promise.race([fontP,sleep(4000)]);
   burst();for(let i=0;i<3;i++)setTimeout(heartFirework,i*350);
   await sleep(2200);
   await type($('l1'),'يا أحلى إسراء في حياتي',85);
