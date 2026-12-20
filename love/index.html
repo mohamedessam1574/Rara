@@ -74,6 +74,14 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 </style>
 <div id="player"><div class="eq"><i></i><i></i><i></i><i></i></div><div class="sn"><b>أغنيتنا 🎶</b>هيثم شاكر</div><button id="pp" aria-label="إيقاف وتشغيل">❚❚</button></div>
 <div id="yt"><div id="ytp"></div></div>
+<style>
+#resume{position:fixed;inset:0;z-index:9;display:none;place-items:center;background:#14040ecc;backdrop-filter:blur(6px);text-align:center;padding:24px}
+#resume.on{display:grid}
+#resume button{border:0;border-radius:99px;padding:20px 30px;font-size:clamp(20px,5vw,26px);font-weight:700;color:#fff;background:linear-gradient(135deg,#ff7aa8,#b3124f);box-shadow:0 0 0 0 #ff7aa8aa;animation:pulse 1.6s infinite;min-height:64px}
+@keyframes pulse{70%{box-shadow:0 0 0 22px #ff7aa800}100%{box-shadow:0 0 0 0 #ff7aa800}}
+#resume p{color:#ffc2d6;margin-top:14px;font-size:15px}
+</style>
+<div id="resume" role="dialog" aria-label="كمّلي الأغنية"><div><button id="resBtn">دوسي هنا وكمّلي الأغنية 🎶</button><p>الأغنية وقفت… كمّليها معايا 🤍</p></div></div>
 
 <script>
 {
@@ -152,11 +160,25 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function type(el,txt,sp=70){for(const ch of txt){el.textContent+=ch;await sleep(reduce?0:sp)}}
 
 /* song (YouTube) */
-let yp=null,ready=false,playing=false;
+let yp=null,ready=false,playing=false,wantPlay=false,userPaused=false;
 if(YT_ID){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)}
-window.onYouTubeIframeAPIReady=()=>{yp=new YT.Player('ytp',{width:200,height:120,videoId:YT_ID,playerVars:{start:START,playsinline:1,controls:0,rel:0},events:{onReady:()=>{ready=true},onStateChange:e=>{playing=e.data===1;$('player').classList.toggle('paused',!playing);$('pp').textContent=playing?'❚❚':'▶';if(e.data===0){yp.seekTo(START);yp.playVideo()}}}})};
-function playSong(){if(!YT_ID)return;$('player').classList.add('on');if(ready){yp.seekTo(START,true);yp.playVideo()}else{const w=setInterval(()=>{if(ready){clearInterval(w);yp.seekTo(START,true);yp.playVideo()}},300)}}
-$('pp').addEventListener('click',()=>{if(!yp||!ready)return;playing?yp.pauseVideo():yp.playVideo()});
+const showResume=()=>{if(wantPlay&&!userPaused)$('resume').classList.add('on')};
+const hideResume=()=>$('resume').classList.remove('on');
+const state=()=>{try{return yp.getPlayerState()}catch(e){return -1}};
+window.onYouTubeIframeAPIReady=()=>{yp=new YT.Player('ytp',{width:200,height:120,videoId:YT_ID,playerVars:{start:START,playsinline:1,controls:0,rel:0},events:{
+  onReady:()=>{ready=true},
+  onStateChange:e=>{
+    playing=e.data===1;$('player').classList.toggle('paused',!playing);$('pp').textContent=playing?'❚❚':'▶';
+    if(playing)hideResume();
+    if(e.data===0){yp.seekTo(START,true);yp.playVideo()}
+    if(e.data===2&&!document.hidden)setTimeout(()=>{if(state()!==1)showResume()},400);
+  }}})};
+function startYT(){if(!ready)return false;userPaused=false;yp.playVideo();return true}
+function playSong(){if(!YT_ID)return;wantPlay=true;$('player').classList.add('on');if(ready){yp.seekTo(START,true);yp.playVideo()}else{const w=setInterval(()=>{if(ready){clearInterval(w);yp.seekTo(START,true);yp.playVideo();setTimeout(()=>{if(state()!==1&&state()!==3)showResume()},1500)}},300)}}
+$('pp').addEventListener('click',()=>{if(!yp||!ready)return;if(playing){userPaused=true;yp.pauseVideo()}else{userPaused=false;yp.playVideo()}});
+$('resBtn').addEventListener('click',()=>{if(!startYT())return;hideResume();setTimeout(()=>{if(state()!==1&&state()!==3){try{yp.seekTo(yp.getCurrentTime(),true)}catch(e){}yp.playVideo()}},1500)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{if(wantPlay&&!userPaused&&state()!==1&&state()!==3)showResume()},700)});
+setInterval(()=>{if(!document.hidden&&wantPlay&&!userPaused&&ready&&state()!==1&&state()!==3&&state()!==0)showResume()},4000);
 
 /* load the Arabic font early (Google splits fonts by script, so ask for the Arabic letters) */
 const fontP=document.fonts?Promise.all([document.fonts.load('700 80px "Reem Kufi"','بحبك'),document.fonts.load('700 40px "Aref Ruqaa"','يا أحلى إسراء')]).catch(()=>{}):Promise.resolve();
